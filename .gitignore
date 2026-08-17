@@ -1,0 +1,28 @@
+# Build outputs
+/source-helper
+/source-helper-server
+/bin/
+/dist/
+/build/
+
+# Go test and coverage artifacts
+*.test
+*.out
+coverage.txt
+coverage.html
+
+# Local runtime data
+source-helper.sources.json
+*.sources.json
+
+# Temporary files
+*.tmp
+*.log
+.DS_Store
+
+# Editor and IDE files
+.idea/
+.vscode/
+*.swp
+*.swo
+

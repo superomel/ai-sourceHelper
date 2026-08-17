@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package sourcehelper.v1;
+
+option go_package = "github.com/superomel/ai-sourcehelper/internal/api/sourcehelper/v1;sourcev1";
+
+service SourceService {
+  rpc ListSources(ListSourcesRequest) returns (ListSourcesResponse);
+  rpc GetSource(GetSourceRequest) returns (GetSourceResponse);
+  rpc AddSource(AddSourceRequest) returns (AddSourceResponse);
+  rpc RemoveSource(RemoveSourceRequest) returns (RemoveSourceResponse);
+}
+
+message SourceEntry {
+  string id = 1;
+  string name = 2;
+  string path = 3;
+}
+
+message ListSourcesRequest {}
+
+message ListSourcesResponse {
+  repeated SourceEntry entries = 1;
+}
+
+message GetSourceRequest {
+  string id_or_name = 1;
+}
+
+message GetSourceResponse {
+  SourceEntry entry = 1;
+}
+
+message AddSourceRequest {
+  SourceEntry entry = 1;
+}
+
+message AddSourceResponse {
+  SourceEntry entry = 1;
+}
+
+message RemoveSourceRequest {
+  string id_or_name = 1;
+}
+
+message RemoveSourceResponse {}
+
