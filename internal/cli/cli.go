@@ -12,6 +12,7 @@ import (
 
 	sourcev1 "github.com/superomel/ai-sourcehelper/internal/api/sourcehelper/v1"
 	"github.com/superomel/ai-sourcehelper/internal/config"
+	"github.com/superomel/ai-sourcehelper/internal/envfile"
 	"github.com/superomel/ai-sourcehelper/internal/source"
 	"github.com/superomel/ai-sourcehelper/internal/tui"
 	"google.golang.org/grpc"
@@ -40,7 +41,7 @@ func (r *Runner) Run(ctx context.Context, args []string) error {
 	case "help", "":
 		printUsage(r.Out)
 		return nil
-	case "list", "add", "remove", "select":
+	case "list", "add", "remove", "select", "apply":
 	default:
 		return fmt.Errorf("unknown command %q", command)
 	}
@@ -77,6 +78,8 @@ func (r *Runner) Run(ctx context.Context, args []string) error {
 		return r.remove(ctx, client, commandArgs)
 	case "select":
 		return r.selectEntry(ctx, client)
+	case "apply":
+		return r.apply(ctx, client, commandArgs)
 	default:
 		return nil
 	}
@@ -178,6 +181,41 @@ func (r *Runner) selectEntry(ctx context.Context, client sourcev1.SourceServiceC
 	return nil
 }
 
+func (r *Runner) apply(ctx context.Context, client sourcev1.SourceServiceClient, args []string) error {
+	fs := flag.NewFlagSet("apply", flag.ContinueOnError)
+	fs.SetOutput(r.Err)
+
+	idOrName := fs.String("id", "", "source entry id or name")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if strings.TrimSpace(*idOrName) == "" && fs.NArg() > 0 {
+		*idOrName = fs.Arg(0)
+	}
+	if strings.TrimSpace(*idOrName) == "" {
+		return fmt.Errorf("apply source: id or name is required")
+	}
+
+	response, err := client.GetSource(ctx, &sourcev1.GetSourceRequest{IdOrName: strings.TrimSpace(*idOrName)})
+	if err != nil {
+		return formatRPCError("get source", err)
+	}
+
+	file, err := os.Open(response.GetEntry().GetPath())
+	if err != nil {
+		return fmt.Errorf("open source file: %w", err)
+	}
+	defer file.Close()
+
+	assignments, err := envfile.Parse(file)
+	if err != nil {
+		return fmt.Errorf("parse source file: %w", err)
+	}
+
+	fmt.Fprint(r.Out, envfile.RenderPOSIX(assignments))
+	return nil
+}
+
 func parse(args []string, errWriter io.Writer) (config.ClientConfig, string, []string, error) {
 	defaults := config.DefaultClientConfigValue()
 	fs := flag.NewFlagSet("source-helper", flag.ContinueOnError)
@@ -227,4 +265,5 @@ func printUsage(out io.Writer) {
 	fmt.Fprintln(out, "  source-helper [--server host:port] add --id ID --name NAME --path PATH")
 	fmt.Fprintln(out, "  source-helper [--server host:port] remove --id ID")
 	fmt.Fprintln(out, "  source-helper [--server host:port] select")
+	fmt.Fprintln(out, "  source-helper [--server host:port] apply ID")
 }
