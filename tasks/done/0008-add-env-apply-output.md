@@ -21,10 +21,10 @@ Parse environment assignments without executing the source file. Do not log secr
 
 ## Acceptance Criteria
 
-- [ ] CLI can parse supported env assignments from a selected source file.
-- [ ] CLI emits POSIX-compatible export statements.
-- [ ] Invalid lines produce clear errors.
-- [ ] Tests cover parsing, quoting, invalid input, and secret-safe logging behavior.
+- [x] CLI can parse supported env assignments from a selected source file.
+- [x] CLI emits POSIX-compatible export statements.
+- [x] Invalid lines produce clear errors.
+- [x] Tests cover parsing, quoting, invalid input, and secret-safe logging behavior.
 
 ## Verification
 
@@ -42,5 +42,13 @@ eval "$(source-helper apply <entry>)"
 
 ## Status
 
-backlog
+done
 
+## Branch
+
+task-0008-add-env-apply-output
+
+## Pull Request
+
+URL:
+Ready to merge: no

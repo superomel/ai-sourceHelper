@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -100,6 +102,67 @@ func TestRunnerSelectCancel(t *testing.T) {
 	}
 	if got := runner.Out.(*bytes.Buffer).String(); !strings.Contains(got, "Selection canceled.") {
 		t.Fatalf("select cancel output = %q", got)
+	}
+}
+
+func TestRunnerApply(t *testing.T) {
+	runner, cleanup := newTestRunner(t)
+	defer cleanup()
+
+	envPath := filepath.Join(t.TempDir(), "work.env")
+	if err := os.WriteFile(envPath, []byte("APP_ENV=dev\nMESSAGE='hello world'\nQUOTE=\"it's fine\"\n"), 0o600); err != nil {
+		t.Fatalf("WriteFile() error = %v", err)
+	}
+
+	if err := runner.Run(context.Background(), []string{
+		"--server", "127.0.0.1:1",
+		"add",
+		"--id", "work",
+		"--name", "Work",
+		"--path", envPath,
+	}); err != nil {
+		t.Fatalf("Run(add) error = %v", err)
+	}
+
+	runner.Out.(*bytes.Buffer).Reset()
+	if err := runner.Run(context.Background(), []string{"--server", "127.0.0.1:1", "apply", "work"}); err != nil {
+		t.Fatalf("Run(apply) error = %v", err)
+	}
+
+	want := "export APP_ENV='dev'\nexport MESSAGE='hello world'\nexport QUOTE='it'\\''s fine'\n"
+	if got := runner.Out.(*bytes.Buffer).String(); got != want {
+		t.Fatalf("apply output = %q, want %q", got, want)
+	}
+}
+
+func TestRunnerApplyParseErrorDoesNotLeakValue(t *testing.T) {
+	runner, cleanup := newTestRunner(t)
+	defer cleanup()
+
+	envPath := filepath.Join(t.TempDir(), "secret.env")
+	if err := os.WriteFile(envPath, []byte("SECRET=do not leak\n"), 0o600); err != nil {
+		t.Fatalf("WriteFile() error = %v", err)
+	}
+
+	if err := runner.Run(context.Background(), []string{
+		"--server", "127.0.0.1:1",
+		"add",
+		"--id", "secret",
+		"--name", "Secret",
+		"--path", envPath,
+	}); err != nil {
+		t.Fatalf("Run(add) error = %v", err)
+	}
+
+	err := runner.Run(context.Background(), []string{"--server", "127.0.0.1:1", "apply", "secret"})
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if !strings.Contains(err.Error(), "unquoted value contains whitespace") {
+		t.Fatalf("error = %q", err.Error())
+	}
+	if strings.Contains(err.Error(), "do not leak") {
+		t.Fatalf("error leaked secret value: %q", err.Error())
 	}
 }
 
